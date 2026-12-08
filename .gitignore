@@ -18,6 +18,12 @@ data/processed/*
 !data/processed/hw01/**
 figures/*
 !figures/.gitkeep
+!figures/hw0[2-5]/
+!figures/hw0[2-5]/**
+!figures/hw07/
+!figures/hw07/**
+!figures/hw08/
+!figures/hw08/**
 exports/*
 !exports/.gitkeep
 !exports/hw01/
