@@ -20,12 +20,12 @@ def main() -> None:
     assert wells.shape[0] == 7, "Неверное количество скважин в wells"
     assert not pumping_test.isna().any().any(), "Найдены NaN в pumping_test"
     assert not wells.isna().any().any(), "Найдены NaN в wells"
-    time_h = pumping_test["time_h"].to_numpy()
-    boundary_pressure_mpa = pumping_test["boundary_pressure_mpa"].to_numpy()
-    well_pressure_mpa = pumping_test["well_pressure_mpa"].to_numpy()
-    well_id = wells["well_id"].to_numpy()
-    radius_m = wells["radius_m"].to_numpy()
-    observation_pressure_mpa = wells["pressure_mpa"].to_numpy()
+    time_h = pumping_test["time_h"].to_numpy(dtype=float)
+    boundary_pressure_mpa = pumping_test["boundary_pressure_mpa"].to_numpy(dtype=float)
+    well_pressure_mpa = pumping_test["well_pressure_mpa"].to_numpy(dtype=float)
+    well_id = wells["well_id"].to_numpy(dtype=str)
+    radius_m = wells["radius_m"].to_numpy(dtype=float)
+    observation_pressure_mpa = wells["pressure_mpa"].to_numpy(dtype=float)
     order = np.argsort(radius_m)
     well_id = well_id[order]
     radius_m = radius_m[order]
@@ -112,32 +112,39 @@ def main() -> None:
     fig.savefig(fig_hw03_dir / "distributions.png", dpi=200, bbox_inches="tight")
     fig.savefig(fig_hw03_dir / "distributions.svg", bbox_inches="tight")
     plt.close(fig)
-    # Сохранение .npz для ДЗ №4
+    # Сохранение .npz для ДЗ №4 (без object-массивов, совместимо с allow_pickle=False)
+    expected_arrays = {
+        "time_h": time_h,
+        "boundary_pressure_mpa": boundary_pressure_mpa,
+        "well_pressure_mpa": well_pressure_mpa,
+        "pressure_drop_mpa": pressure_drop_mpa,
+        "well_id": well_id,
+        "radius_m": radius_m,
+        "observation_pressure_mpa": observation_pressure_mpa,
+        "observation_drop_mpa": observation_drop_mpa,
+    }
     viz_data_path = root_dir / "homeworks" / "hw03" / "viz_data.npz"
-    np.savez(
-        viz_data_path,
-        time_h=time_h,
-        boundary_pressure_mpa=boundary_pressure_mpa,
-        well_pressure_mpa=well_pressure_mpa,
-        pressure_drop_mpa=pressure_drop_mpa,
-        well_id=well_id,
-        radius_m=radius_m,
-        observation_pressure_mpa=observation_pressure_mpa,
-        observation_drop_mpa=observation_drop_mpa,
-    )
-    loaded_data = np.load(viz_data_path)
-    expected_keys = [
-        "time_h",
-        "boundary_pressure_mpa",
-        "well_pressure_mpa",
-        "pressure_drop_mpa",
-        "well_id",
-        "radius_m",
-        "observation_pressure_mpa",
-        "observation_drop_mpa",
-    ]
-    for key in expected_keys:
-        assert key in loaded_data.files, f"Ключ {key} отсутствует в .npz"
-    print("Все графики ДЗ №3 успешно построены, а файл viz_data.npz проверен!")
+    np.savez(viz_data_path, **expected_arrays)
+    # Проверка ключей, типов, форм и значений при allow_pickle=False
+    with np.load(viz_data_path, allow_pickle=False) as loaded_data:
+        assert set(loaded_data.files) == set(expected_arrays.keys()), (
+            f"Набор ключей не совпадает: {loaded_data.files}"
+        )
+        for key, expected_arr in expected_arrays.items():
+            actual_arr = loaded_data[key]
+            assert actual_arr.dtype.kind != "O", f"Массив {key} имеет object-тип"
+            assert actual_arr.shape == expected_arr.shape, (
+                f"Неверная форма для {key}: {actual_arr.shape} != {expected_arr.shape}"
+            )
+            if expected_arr.dtype.kind in {"U", "S"}:
+                assert np.array_equal(actual_arr, expected_arr), (
+                    f"Значения строкового массива {key} не совпадают"
+                )
+            else:
+                assert np.allclose(actual_arr, expected_arr), (
+                    f"Значения числового массива {key} не совпадают"
+                )
+            print(f"OK: {key} -> shape={actual_arr.shape}, dtype={actual_arr.dtype}")
+    print("Все графики ДЗ №3 успешно построены, а файл viz_data.npz проверен при allow_pickle=False!")
 if __name__ == "__main__":
     main()
